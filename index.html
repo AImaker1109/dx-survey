@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DX進捗状況 確認シート</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap');
+  :root {
+    --bg:#F7F8FA; --surface:#FFFFFF; --border:#E2E6ED;
+    --accent:#1A56DB; --accent-light:#EEF3FF;
+    --text-primary:#1A202C; --text-secondary:#4A5568; --text-muted:#8FA0B8;
+    --green:#0D9488; --green-bg:#F0FDF9;
+    --amber:#D97706; --amber-bg:#FFFBEB;
+    --red:#DC2626; --red-bg:#FEF2F2;
+    --progress-bg:#E2E8F0; --shadow:0 1px 3px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.04);
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Noto Sans JP',-apple-system,sans-serif;background:var(--bg);color:var(--text-primary);font-size:14px;line-height:1.6;min-height:100vh;}
+
+  .header{background:linear-gradient(135deg,#1A56DB 0%,#1E3A8A 100%);color:#fff;padding:32px 24px 28px;text-align:center;}
+  .header-eyebrow{font-size:11px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.65);margin-bottom:8px;}
+  .header h1{font-size:22px;font-weight:700;letter-spacing:-.01em;margin-bottom:6px;}
+  .header-sub{font-size:13px;color:rgba(255,255,255,.75);}
+
+  .progress-wrap{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 24px;position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:14px;}
+  .progress-label{font-size:12px;color:var(--text-secondary);white-space:nowrap;}
+  .progress-bar-bg{flex:1;height:6px;background:var(--progress-bg);border-radius:99px;overflow:hidden;}
+  .progress-bar-fill{height:100%;background:var(--accent);border-radius:99px;transition:width .35s ease;width:0%;}
+  .progress-count{font-size:12px;font-weight:600;color:var(--accent);white-space:nowrap;}
+
+  .container{max-width:760px;margin:0 auto;padding:28px 16px 80px;}
+
+  .section-label{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:32px 0 12px;}
+  .section-label::before{content:'';display:block;width:3px;height:14px;background:var(--accent);border-radius:2px;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;margin-bottom:10px;box-shadow:var(--shadow);transition:border-color .2s;}
+  .card.answered{border-color:#CBD5E1;}
+  .card-header{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;}
+  .q-number{flex-shrink:0;width:26px;height:26px;background:var(--accent-light);color:var(--accent);border-radius:6px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+  .card.answered .q-number{background:var(--accent);color:#fff;}
+  .q-text{font-size:13.5px;font-weight:500;color:var(--text-primary);flex:1;line-height:1.55;}
+
+  .options{display:flex;flex-wrap:wrap;gap:7px;}
+  .opt-btn{padding:8px 14px;border:1.5px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text-secondary);font-family:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:all .15s ease;white-space:nowrap;}
+  .opt-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-light);}
+  .opt-btn.selected-done{background:var(--green-bg);border-color:var(--green);color:var(--green);}
+  .opt-btn.selected-mid{background:var(--amber-bg);border-color:var(--amber);color:var(--amber);}
+  .opt-btn.selected-no{background:var(--red-bg);border-color:var(--red);color:var(--red);}
+
+  .summary{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-top:36px;box-shadow:var(--shadow);}
+  .summary h2{font-size:15px;font-weight:700;margin-bottom:16px;}
+  .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px;}
+  .stat-box{border-radius:8px;padding:14px 12px;text-align:center;}
+  .stat-box.green{background:var(--green-bg);}
+  .stat-box.amber{background:var(--amber-bg);}
+  .stat-box.red{background:var(--red-bg);}
+  .stat-num{font-size:28px;font-weight:700;line-height:1;margin-bottom:4px;}
+  .stat-box.green .stat-num{color:var(--green);}
+  .stat-box.amber .stat-num{color:var(--amber);}
+  .stat-box.red .stat-num{color:var(--red);}
+  .stat-desc{font-size:11px;color:var(--text-secondary);}
+
+  .submit-wrap{margin-top:20px;display:flex;flex-direction:column;gap:10px;}
+  .btn-excel{width:100%;padding:15px;background:linear-gradient(135deg,#1D6F42,#2E9E5B);color:#fff;border:none;border-radius:8px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:opacity .15s;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;gap:8px;}
+  .btn-excel:hover{opacity:.9;}
+  .btn-excel:disabled{background:#8FA0B8;cursor:not-allowed;}
+  .btn-reset{width:100%;padding:11px;background:transparent;color:var(--text-muted);border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px;cursor:pointer;transition:all .15s;}
+  .btn-reset:hover{color:var(--red);border-color:var(--red);}
+
+  .incomplete-msg{display:none;background:var(--amber-bg);border:1px solid var(--amber);border-radius:8px;padding:12px 16px;font-size:12.5px;color:var(--amber);margin-top:10px;text-align:center;}
+
+  .footer-note{text-align:center;font-size:11px;color:var(--text-muted);margin-top:32px;padding-bottom:20px;}
+
+  @media(max-width:480px){.stat-grid{grid-template-columns:1fr;}.opt-btn{font-size:12px;padding:7px 11px;}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-eyebrow">株式会社ライフtoケア</div>
+  <h1>DX進捗状況 確認シート</h1>
+  <div class="header-sub">各質問をクリックして選択 → 完了後にExcelをダウンロード</div>
+</div>
+
+<div class="progress-wrap">
+  <span class="progress-label">回答状況</span>
+  <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+  <span class="progress-count" id="progressCount">0 / 29</span>
+</div>
+
+<div class="container">
+  <div id="questions"></div>
+
+  <div class="summary" id="summaryPanel">
+    <h2>📊 回答サマリー</h2>
+    <div class="stat-grid">
+      <div class="stat-box green"><div class="stat-num" id="statDone">0</div><div class="stat-desc">✅ 対応済み</div></div>
+      <div class="stat-box amber"><div class="stat-num" id="statMid">0</div><div class="stat-desc">🔄 取組中・一部対応</div></div>
+      <div class="stat-box red"><div class="stat-num" id="statNo">0</div><div class="stat-desc">❌ 未対応</div></div>
+    </div>
+    <div class="submit-wrap">
+      <button class="btn-excel" id="dlBtn" onclick="downloadExcel()">
+        <span>📥</span> 回答済みExcelをダウンロード
+      </button>
+      <div class="incomplete-msg" id="incompleteMsg">⚠️ まだ未回答の質問があります。すべて回答するとダウンロードできます。</div>
+      <button class="btn-reset" onclick="resetAll()">すべての回答をリセット</button>
+    </div>
+  </div>
+
+  <div class="footer-note">ご不明な点がございましたら、担当者までお気軽にお問い合わせください。</div>
+</div>
+
+<script>
+const QUESTIONS = [
+  {id:1,  section:'経営方針・体制',     type:'basic',  text:'DXに対応した経営方針が作成できていますか。'},
+  {id:2,  section:'経営方針・体制',     type:'basic',  text:'社内外へDXを踏まえた経営方針を宣言しているものがありますか。'},
+  {id:3,  section:'経営方針・体制',     type:'basic',  text:'DXを進めるための責任者や担当者が決まっていますか。'},
+  {id:4,  section:'経営方針・体制',     type:'basic',  text:'DX対応の情報セキュリティポリシーが作成できていますか。'},
+  {id:5,  section:'経営方針・体制',     type:'basic',  text:'情報管理体制（組織的安全管理措置）は整っていますか。'},
+  {id:6,  section:'経営方針・体制',     type:'basic',  text:'情報資産は可視化できていますか。'},
+  {id:7,  section:'経営方針・体制',     type:'basic',  text:'DXに対応した業務フロー図の作成ができていますか。'},
+  {id:8,  section:'インフラ・環境整備', type:'effect', text:'事務所や工場など、通信環境における高速回線の整備はできていますか。'},
+  {id:9,  section:'インフラ・環境整備', type:'effect', text:'電話、メール、社内ファイルへのアクセス等リモートワークが可能な環境が整っていますか。'},
+  {id:10, section:'インフラ・環境整備', type:'effect', text:'情報管理体制（技術的安全管理措置）は整っていますか。'},
+  {id:11, section:'デジタルツール活用', type:'effect', text:'紙媒体を電子データに変換するツールを活用されていますか。'},
+  {id:12, section:'デジタルツール活用', type:'effect', text:'いつでもどこでも情報を把握できるツールを活用されていますか。'},
+  {id:13, section:'デジタルツール活用', type:'effect', text:'導入したハードウェアやシステムの利用状況が把握できるツールを活用されていますか。'},
+  {id:14, section:'デジタルツール活用', type:'effect', text:'電子契約、電子署名、電子承認（ワークフロー）などのツールを活用されていますか。'},
+  {id:15, section:'デジタルツール活用', type:'effect', text:'アプリやICカード、その他デジタル（IT）を活用した勤怠管理ツールを活用されていますか。'},
+  {id:16, section:'デジタルツール活用', type:'effect', text:'デジタル（IT）を活用した営業管理ツールを活用されていますか。'},
+  {id:17, section:'デジタルツール活用', type:'effect', text:'デジタル（IT）を活用した販売管理、給与管理、見積もり管理ツールを活用されていますか。'},
+  {id:18, section:'デジタルツール活用', type:'effect', text:'取引先や従業員とコミュニケーションが取れるWEB会議ツールを活用されていますか。'},
+  {id:19, section:'デジタルツール活用', type:'effect', text:'手軽で利便性が高いリアルタイムコミュニケーションツールを活用されていますか。'},
+  {id:20, section:'人材確保・育成',     type:'basic',  text:'ITパスポート、ITコーディネーターなどの資格を有している人材、またはITやデジタルに関して同等の知識レベルを保有している人材を確保できていますか。'},
+  {id:21, section:'人材確保・育成',     type:'basic',  text:'個人情報保護士、ビジネス法務検定などの資格を有している人材、またはDXにまつわる法律に関して同等の知識レベルを有している人材を確保できていますか。'},
+  {id:22, section:'人材確保・育成',     type:'basic',  text:'会社としてDX人材の採用または、社内の人材を確保できていますか。'},
+  {id:23, section:'人材確保・育成',     type:'basic',  text:'会社としてDX人材の育成計画・管理を行っていますか。'},
+  {id:24, section:'ビジネスモデル変革', type:'basic',  text:'ビジネスモデル変革（DX）のシナリオはありますか。'},
+  {id:25, section:'ビジネスモデル変革', type:'basic',  text:'変革におけるビジネスフローと業務フローのBefore/Afterが描かれていますか。'},
+  {id:26, section:'ビジネスモデル変革', type:'basic',  text:'DXにおける新たなマーケットでチャレンジする上でマーケット調査や分析（3C分析など）は行われていますか。'},
+  {id:27, section:'ビジネスモデル変革', type:'basic',  text:'ビジネスモデル変革のシナリオはDXを用いた新たな取り組みになっていますか。'},
+  {id:28, section:'ビジネスモデル変革', type:'basic',  text:'ビジネスモデル変革のシナリオが自社完結しない場合は協業体制を構築できていますか。また、協業企業間は相互に利益を生む関係となっていますか。'},
+  {id:29, section:'ビジネスモデル変革', type:'basic',  text:'DXを推進することにより、生産性及び収益を増大できる計画を立てられていますか。'},
+];
+
+const OPT_BASIC = [
+  {label:'✅ 出来ている',   value:'出来ている',   cls:'selected-done'},
+  {label:'🔄 取組中',       value:'取組中',       cls:'selected-mid'},
+  {label:'❌ 出来ていない', value:'出来ていない', cls:'selected-no'},
+];
+const OPT_EFFECT = [
+  {label:'✅ 出来ており効果を実感している', value:'出来ており効果を実感している', cls:'selected-done'},
+  {label:'🟢 ある程度出来ている',           value:'ある程度出来ている',           cls:'selected-done'},
+  {label:'🔄 取組中',                       value:'取組中',                       cls:'selected-mid'},
+  {label:'⚠️ あまり出来ていない',           value:'あまり出来ていない',           cls:'selected-mid'},
+  {label:'❌ 出来ていない',                 value:'出来ていない',                 cls:'selected-no'},
+];
+
+const answers = {};
+
+function getClass(v){
+  if(['出来ている','出来ており効果を実感している','ある程度出来ている'].includes(v)) return 'selected-done';
+  if(['取組中','あまり出来ていない'].includes(v)) return 'selected-mid';
+  return 'selected-no';
+}
+
+function renderQuestions(){
+  const container = document.getElementById('questions');
+  let lastSection = '', html = '';
+  QUESTIONS.forEach(q => {
+    if(q.section !== lastSection){
+      html += `<div class="section-label">${q.section}</div>`;
+      lastSection = q.section;
+    }
+    const opts = (q.type==='effect' ? OPT_EFFECT : OPT_BASIC);
+    const btns = opts.map(o =>
+      `<button class="opt-btn" onclick="selectAnswer(${q.id},'${o.value}','${o.cls}',this)">${o.label}</button>`
+    ).join('');
+    html += `<div class="card" id="card-${q.id}">
+      <div class="card-header">
+        <div class="q-number" id="qnum-${q.id}">${q.id}</div>
+        <div class="q-text">${q.text}</div>
+      </div>
+      <div class="options" id="opts-${q.id}">${btns}</div>
+    </div>`;
+  });
+  container.innerHTML = html;
+}
+
+function selectAnswer(qid, value, cls, btn){
+  answers[qid] = value;
+  document.getElementById(`opts-${qid}`).querySelectorAll('.opt-btn').forEach(b =>
+    b.classList.remove('selected-done','selected-mid','selected-no')
+  );
+  btn.classList.add(getClass(value));
+  document.getElementById(`card-${qid}`).classList.add('answered');
+  updateProgress();
+  updateSummary();
+}
+
+function updateProgress(){
+  const answered = Object.keys(answers).length;
+  const pct = Math.round(answered/QUESTIONS.length*100);
+  document.getElementById('progressFill').style.width = pct+'%';
+  document.getElementById('progressCount').textContent = `${answered} / ${QUESTIONS.length}`;
+  // show/hide incomplete message
+  const incomplete = answered < QUESTIONS.length;
+  document.getElementById('incompleteMsg').style.display = incomplete ? 'block' : 'none';
+}
+
+function updateSummary(){
+  let done=0, mid=0, no=0;
+  Object.values(answers).forEach(v => {
+    const c = getClass(v);
+    if(c==='selected-done') done++;
+    else if(c==='selected-mid') mid++;
+    else no++;
+  });
+  document.getElementById('statDone').textContent = done;
+  document.getElementById('statMid').textContent  = mid;
+  document.getElementById('statNo').textContent   = no;
+}
+
+function downloadExcel(){
+  const answered = Object.keys(answers).length;
+  if(answered < QUESTIONS.length){
+    document.getElementById('incompleteMsg').style.display = 'block';
+    document.getElementById('incompleteMsg').scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+
+  const now = new Date();
+  // Excel serial date for today (days since 1900-01-00)
+  const excelDate = Math.floor((now - new Date(1899,11,30)) / 86400000);
+  // YYYY/MM format string
+  const yyyymm = `${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}`;
+
+  // ── Sheet 1: 1031_DX進捗状況 ──
+  const wsData = [
+    ['番号','質問項目','回答','回答日時'],
+    ['変更不可','変更不可','リストから選択','年月'],
+    ['','','',excelDate,'入力例'],
+  ];
+  QUESTIONS.forEach(q => {
+    wsData.push([q.id, q.text, answers[q.id], yyyymm]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+  // Column widths
+  ws['!cols'] = [{wch:8},{wch:60},{wch:30},{wch:14}];
+
+  // Style header row (row 1) - grey fill, bold
+  const headerRange = XLSX.utils.decode_range('A1:D1');
+  for(let C = headerRange.s.c; C <= headerRange.e.c; C++){
+    const addr = XLSX.utils.encode_cell({r:0, c:C});
+    if(!ws[addr]) continue;
+    ws[addr].s = {
+      fill:{patternType:'solid', fgColor:{rgb:'D9D9D9'}},
+      font:{bold:true, name:'Meiryo UI', sz:11},
+      alignment:{horizontal:'center', vertical:'center', wrapText:true},
+      border:{
+        top:{style:'thin',color:{rgb:'000000'}},
+        bottom:{style:'thin',color:{rgb:'000000'}},
+        left:{style:'thin',color:{rgb:'000000'}},
+        right:{style:'thin',color:{rgb:'000000'}},
+      }
+    };
+  }
+
+  // Style data rows (rows 4 onward = index 3+)
+  for(let R = 3; R < wsData.length; R++){
+    for(let C = 0; C < 4; C++){
+      const addr = XLSX.utils.encode_cell({r:R, c:C});
+      if(!ws[addr]) ws[addr] = {t:'z'};
+      const val = answers[R - 2]; // question id = R-2
+      let fillColor = 'FFFFFF';
+      if(C === 2 && val){
+        const cl = getClass(val);
+        if(cl==='selected-done') fillColor = 'E2F4F0';
+        else if(cl==='selected-mid') fillColor = 'FFF8E1';
+        else fillColor = 'FFEBEE';
+      }
+      ws[addr].s = {
+        fill:{patternType:'solid', fgColor:{rgb:fillColor}},
+        font:{name:'Meiryo UI', sz:11},
+        alignment:{horizontal: C===0?'center':'left', vertical:'center', wrapText:true},
+        border:{
+          top:{style:'thin',color:{rgb:'CCCCCC'}},
+          bottom:{style:'thin',color:{rgb:'CCCCCC'}},
+          left:{style:'thin',color:{rgb:'CCCCCC'}},
+          right:{style:'thin',color:{rgb:'CCCCCC'}},
+        }
+      };
+    }
+  }
+
+  // Row heights
+  ws['!rows'] = [{hpt:22},{hpt:18},{hpt:18}];
+  for(let i=0;i<29;i++) ws['!rows'].push({hpt:36});
+
+  // ── Sheet 2: 入力規則マスタ (minimal) ──
+  const wsMaster = XLSX.utils.aoa_to_sheet([
+    ['1031','アンケート'],
+    ['番号1','番号2','番号3','番号4','番号5','番号6','番号7','番号8'],
+    ['出来ている','出来ている','出来ている','出来ている','出来ている','出来ている','出来ている','出来ており効果を実感している'],
+    ['取組中','取組中','取組中','取組中','取組中','取組中','取組中','出来ている'],
+    ['出来ていない','出来ていない','出来ていない','出来ていない','出来ていない','出来ていない','出来ていない','ある程度出来ている'],
+    ['','','','','','','','あまり出来ていない'],
+    ['','','','','','','','出来ていない'],
+  ]);
+
+  // ── Workbook ──
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '1031_DX進捗状況');
+  XLSX.utils.book_append_sheet(wb, wsMaster, '入力規則マスタ');
+
+  const filename = `1031_DX進捗状況_回答済み_${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}.xlsx`;
+  XLSX.writeFile(wb, filename, {bookType:'xlsx', type:'binary', cellStyles:true});
+}
+
+function resetAll(){
+  if(!confirm('すべての回答をリセットしますか？')) return;
+  for(const k in answers) delete answers[k];
+  renderQuestions();
+  updateProgress();
+  updateSummary();
+}
+
+renderQuestions();
+updateProgress();
+updateSummary();
+</script>
+</body>
+</html>
